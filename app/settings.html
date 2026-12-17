@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef3fa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>設定｜現調アプリ</title>
+  <link rel="stylesheet" href="css/detail.css">
+</head>
+<body class="settings-page">
+  <header class="settings-top">
+    <a class="back-button" href="index.html" aria-label="トップへ戻る">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+    </a>
+    <h1 class="list-title">設定</h1>
+  </header>
+
+  <main class="settings-body">
+    <section class="info-card settings-card" aria-labelledby="company-title">
+      <h2 id="company-title">会社名</h2>
+      <input class="settings-input" id="company-input" type="text" autocomplete="organization" placeholder="例：株式会社 大野塗装" aria-labelledby="company-title">
+      <p class="settings-note">トップの「HAKADORU」の下に表示します。入力すると自動で保存します。</p>
+    </section>
+
+    <section class="info-card settings-card" aria-labelledby="contractor-title">
+      <h2 id="contractor-title">元請け</h2>
+      <p class="settings-note">現場詳細で元請けを選ぶときの候補です。削除しても、その元請けを選んだ現場には名前が残ります。</p>
+      <ul class="contractor-list" id="contractor-list"></ul>
+      <form class="contractor-add" id="contractor-form">
+        <label class="visually-hidden" for="contractor-input">新しい元請けの名前</label>
+        <input class="settings-input" id="contractor-input" type="text" placeholder="元請けの名前" autocomplete="off" enterkeyhint="done">
+        <button class="contractor-add-button" type="submit">登録</button>
+      </form>
+    </section>
+    <section class="info-card settings-card" aria-labelledby="backup-title">
+      <h2 id="backup-title">バックアップ</h2>
+      <p class="settings-note">データはこの端末の中だけに保存されています。アプリを消したときや機種変更のときに備えて、ときどき書き出して保存してください。</p>
+      <p class="settings-count" id="backup-count"></p>
+      <button class="primary-button" id="export-button" type="button">書き出す</button>
+      <label class="secondary-button" id="import-button">
+        ファイルから読み込む
+        <input type="file" id="import-input" accept=".json,application/json" hidden>
+      </label>
+      <p class="settings-note">読み込むと、ファイルの現場を足します。同じ現場があれば、ファイルの内容で上書きします。今アプリにある現場は消えません。</p>
+    </section>
+    <section class="info-card settings-card" aria-labelledby="about-title">
+      <h2 id="about-title">アプリの情報</h2>
+      <ul class="about-list">
+        <li class="about-row">
+          <span class="about-label">バージョン</span>
+          <!-- iPhone アプリの MARKETING_VERSION（ios/App/App.xcodeproj）と同じにする。テストで確かめる -->
+          <span class="about-value" id="app-version">1.0</span>
+        </li>
+        <li>
+          <a class="about-row about-link" href="https://nicopaintm-create.github.io/hakadoru/privacy/">
+            <span class="about-label">プライバシーポリシー</span>
+            <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+        </li>
+        <li>
+          <a class="about-row about-link" href="https://nicopaintm-create.github.io/hakadoru/support/">
+            <span class="about-label">サポート・お問い合わせ</span>
+            <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+          </a>
+        </li>
+      </ul>
+      <p class="settings-note">お問い合わせ：<a class="about-mail" href="mailto:hakadoru.app.support@gmail.com">hakadoru.app.support@gmail.com</a><br>ページを開くにはインターネットへの接続が必要です。</p>
+    </section>
+  </main>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/settings.js"></script>
+</body>
+</html>

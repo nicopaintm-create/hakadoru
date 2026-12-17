@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef3fa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>現場一覧｜現調アプリ</title>
+  <link rel="stylesheet" href="css/detail.css">
+</head>
+<body class="list-page">
+  <main class="screen" id="site-list-screen">
+    <section class="list-hero">
+      <div class="list-head">
+        <a class="back-button" href="index.html" aria-label="トップへ戻る">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+        </a>
+        <h1 class="list-title">現場一覧</h1>
+      </div>
+      <div class="search-row">
+        <label class="list-search">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg>
+          <input id="search-input" type="search" placeholder="現場を検索" autocomplete="off" enterkeyhint="search" aria-label="現場名・住所で検索">
+        </label>
+        <button type="button" class="month-button" id="month-button">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+          <span>現調年月<br>で探す</span>
+        </button>
+      </div>
+      <div class="filter-status" id="filter-status" hidden>
+        <button type="button" class="filter-chip" id="month-chip" hidden></button>
+        <span class="filter-count" id="filter-count"></span>
+      </div>
+      <div class="sort-toggle" role="group" aria-label="並び順">
+        <button type="button" data-order="new" aria-pressed="true">新しい順</button>
+        <button type="button" data-order="old" aria-pressed="false">古い順</button>
+      </div>
+    </section>
+
+    <section class="list-card">
+      <div id="site-list" class="site-rows" aria-live="polite"></div>
+    </section>
+  </main>
+
+  <div class="bottom-bar">
+    <button id="new-site-button" class="primary-button" type="button">＋ 新しい現場</button>
+  </div>
+
+  <!-- 現調年月で探す -->
+  <div class="sheet-backdrop" id="month-sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="month-sheet-title">
+      <div class="sheet-head">
+        <button class="sheet-close" id="month-sheet-close" type="button" aria-label="閉じる">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+        <h2 id="month-sheet-title">現調年月で探す</h2>
+        <span class="sheet-head-spacer"></span>
+      </div>
+      <p class="settings-note">年だけ・月だけでも探せます。</p>
+      <div class="month-selects">
+        <label class="sheet-label" for="year-select">年</label>
+        <select class="select-box" id="year-select"></select>
+        <label class="sheet-label" for="month-select">月</label>
+        <select class="select-box" id="month-select"></select>
+      </div>
+      <div class="photo-buttons">
+        <button type="button" class="primary-button" id="month-apply">この条件で探す</button>
+        <button type="button" class="secondary-button" id="month-clear">条件をクリア</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>

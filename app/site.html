@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta name="robots" content="noindex, nofollow">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#eef3fa">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>現場詳細｜現調アプリ</title>
+  <link rel="stylesheet" href="css/detail.css">
+</head>
+<body class="site-page">
+  <header class="topbar">
+    <a class="back-button" href="list.html" aria-label="戻る">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg>
+    </a>
+    <label class="hero-photo-button" id="hero-photo-button">
+      <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>
+      <span id="hero-photo-label">写真を追加</span>
+      <input type="file" accept="image/*" id="hero-photo-input" hidden>
+    </label>
+  </header>
+
+  <div class="hero" id="hero" aria-label="家の写真"></div>
+
+  <main class="detail" id="detail" hidden>
+    <section class="info-card" aria-label="現場の基本情報">
+      <label class="field field--name">
+        <span class="visually-hidden">現場名</span>
+        <input id="name-input" type="text" placeholder="現場名未入力" autocomplete="off" enterkeyhint="done">
+      </label>
+
+      <label class="field field--row">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
+        <span class="field-label">住所</span>
+        <input id="address-input" type="text" placeholder="住所未入力" autocomplete="off" enterkeyhint="done">
+        <button type="button" class="locate-button" id="locate-button" hidden>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/><circle cx="12" cy="12" r="7"/></svg>
+          <span id="locate-label">現在地</span>
+        </button>
+      </label>
+
+      <button class="field field--row field--button" id="contractor-button" type="button">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 21h18M5 21V8l7-4 7 4v13"/><path d="M9 21v-6h6v6"/></svg>
+        <span class="field-label">元請け</span>
+        <span class="field-value" id="contractor-value"></span>
+        <svg class="icon chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+      </button>
+
+      <label class="field field--row">
+        <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>
+        <span class="field-label">現調日</span>
+        <input id="date-input" type="date" required>
+      </label>
+    </section>
+
+
+    <section class="totals-card" aria-labelledby="totals-title">
+      <div class="totals-head">
+        <h2 id="totals-title">ここまでの合計</h2>
+        <span class="totals-status" id="totals-status"></span>
+      </div>
+      <dl class="totals-list" id="totals-list"></dl>
+    </section>
+
+    <section class="totals-card review-card" id="review-card" aria-labelledby="review-card-title" hidden>
+      <div class="totals-head">
+        <h2 id="review-card-title">⚠ 要確認</h2>
+        <span class="totals-status" data-status="partial" id="review-count"></span>
+      </div>
+      <p class="review-note">未入力の欄は合計に含まれていません。押すとその欄に戻ります。</p>
+      <div id="review-list"></div>
+      <button type="button" class="review-more" id="review-more" hidden></button>
+    </section>
+
+    <section class="totals-card memo-card" aria-labelledby="memo-title">
+      <div class="totals-head">
+        <h2 id="memo-title">メモ</h2>
+        <span class="totals-status" id="memo-pending" hidden></span>
+      </div>
+      <p class="empty-note" id="memo-empty">メモはまだありません。面の入力画面の「メモ」から書けます。</p>
+      <div id="memo-list"></div>
+    </section>
+  </main>
+
+  <div class="bottom-bar">
+    <button id="continue-button" class="primary-button" type="button">現調を続ける</button>
+  </div>
+
+  <!-- 元請けを選ぶシート -->
+  <div class="sheet-backdrop" id="contractor-sheet" hidden>
+    <div class="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-title">
+      <div class="sheet-head">
+        <h2 id="sheet-title">元請けを選ぶ</h2>
+        <button class="sheet-close" id="sheet-close" type="button" aria-label="閉じる">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>
+        </button>
+      </div>
+      <ul class="option-list" id="contractor-options"></ul>
+      <form class="new-contractor" id="new-contractor-form">
+        <label class="visually-hidden" for="new-contractor-input">新しい元請けの名前</label>
+        <input id="new-contractor-input" type="text" placeholder="＋ 新しく登録（元請けの名前）" autocomplete="off" enterkeyhint="done">
+        <button type="submit" class="small-button">登録</button>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+  <script type="module" src="js/detail.js"></script>
+</body>
+</html>
