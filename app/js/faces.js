@@ -1,5 +1,6 @@
 // 面ごとの入力データと外壁の計算（画面や保存に依存しない部分だけ）
 import { roofsMissingCount, removeLowerRoofsOf } from './roofs.js';
+import { isNoWork } from './work.js';
 
 /** 面（デザイン案の順）。左右は建物の正面に向かって決める */
 export const FACES = [
@@ -129,7 +130,7 @@ export function windowErrors({ name, width, height, sides }) {
   if (!(name || '').trim()) errors.push('窓の種類を入力してください');
   if (width == null || Number.isNaN(width) || width <= 0) errors.push('幅を数字で入力してください');
   if (height == null || Number.isNaN(height) || height <= 0) errors.push('高さを数字で入力してください');
-  if (sides && !Object.values(sides).some(Boolean)) errors.push('施工する辺を1つ以上選んでください');
+  if (sides && !Object.values(sides).some(Boolean)) errors.push('シーリングを打つ辺を1つ以上選んでください');
   return errors;
 }
 
@@ -225,6 +226,77 @@ export function windowsOnFace(site, faceKey) {
   return windows.filter((w) => getWindowCount(site, faceKey, w.id) > 0);
 }
 
+// 窓とは別に足す雨戸（2026-12-17 追加）：面ごとに { id, name, count }。窓を登録していなくても足せる
+export function shutterExtras(site, faceKey) {
+  return faceData(site, faceKey).shutterExtras || [];
+}
+
+/** 足した行の種類：'shutter' 雨戸（枚）/ 'box' シャッターボックス（個）。2026-12-17 追加 */
+export const SHUTTER_EXTRA_KINDS = [
+  { key: 'shutter', label: '雨戸', unit: '枚' },
+  { key: 'box', label: 'シャッターボックス', unit: '個' },
+];
+
+export function shutterExtraKind(item) {
+  return item && item.kind === 'box' ? 'box' : 'shutter';
+}
+
+function extrasOfKind(site, faceKey, kind) {
+  return shutterExtras(site, faceKey).filter((x) => shutterExtraKind(x) === kind);
+}
+
+/** その面のシャッターボックス（個）。行がなければ total は null（出さない）。空欄は未入力 */
+export function shutterBoxStatus(site, faceKey) {
+  const rows = extrasOfKind(site, faceKey, 'box');
+  if (!rows.length) return { total: null, missing: 0, count: 0 };
+  if (isShuttersNone(site, faceKey)) return { total: 0, missing: 0, count: rows.length };
+  const missing = rows.filter((x) => x.count == null).length;
+  const total = rows.reduce((a, x) => a + (x.count || 0), 0);
+  return { total: missing ? null : total, known: total, missing, count: rows.length };
+}
+
+/** 現場のシャッターボックス合計。どの面にも行がなければ null（合計に出さない） */
+export function shutterBoxTotal(site) {
+  const list = faceList(site).map((f) => shutterBoxStatus(site, f.key)).filter((s) => s.count);
+  if (!list.length) return null;
+  const value = list.reduce((a, s) => a + (s.total != null ? s.total : s.known), 0);
+  const missing = list.some((s) => s.missing);
+  const allMissing = list.every((s) => s.total == null && s.known === 0 && s.missing === s.count);
+  if (allMissing) return { value: null, status: 'none' };
+  return { value, status: missing ? 'partial' : 'complete' };
+}
+
+export function addShutterExtra(site, faceKey, id) {
+  const list = [...shutterExtras(site, faceKey), { id, name: '', count: null }];
+  const changes = { shutterExtras: list };
+  // 「この面は雨戸なし」中に足したら、なしを外し、窓の分の空欄は 0 にする
+  if (isShuttersNone(site, faceKey)) {
+    changes.shuttersNone = false;
+    const counts = {};
+    for (const w of windowsOnFace(site, faceKey) || []) counts[w.id] = 0;
+    changes.shutterCounts = counts;
+  }
+  return setFace(site, faceKey, changes);
+}
+
+export function updateShutterExtra(site, faceKey, id, changes) {
+  const list = shutterExtras(site, faceKey).map((x) => (x.id === id ? { ...x, ...changes } : x));
+  return setFace(site, faceKey, { shutterExtras: list });
+}
+
+export function removeShutterExtra(site, faceKey, id) {
+  return setFace(site, faceKey, { shutterExtras: shutterExtras(site, faceKey).filter((x) => x.id !== id) });
+}
+
+/** 追加した雨戸の表示名（名前が空なら「雨戸N」） */
+export function shutterExtraName(site, faceKey, item) {
+  const name = (item.name || '').trim();
+  if (name) return name;
+  const kind = shutterExtraKind(item);
+  const label = kind === 'box' ? 'シャッターボックス' : '雨戸';
+  return `${label}${extrasOfKind(site, faceKey, kind).findIndex((x) => x.id === item.id) + 1}`;
+}
+
 export function getShutterCount(site, faceKey, windowId) {
   const counts = faceData(site, faceKey).shutterCounts || {};
   return counts[windowId] == null ? null : counts[windowId];
@@ -245,16 +317,23 @@ export function setShutterCount(site, faceKey, windowId, count) {
  * total：合計枚数（算出できなければ null）、missing：枚数が未入力の窓の種類の数。
  */
 export function shutterStatus(site, faceKey) {
-  if (!(site.windows || []).length) return { total: null, missing: 0, rows: [] };
-  const rows = windowsOnFace(site, faceKey);
-  if (rows == null) return { total: null, missing: 0, rows: [] }; // 窓の数の未入力は窓のほうで数える
-  if (isShuttersNone(site, faceKey) || !rows.length) return { total: 0, missing: 0, rows };
+  const extras = extrasOfKind(site, faceKey, 'shutter'); // シャッターボックスは別に数える
+  const hasWindows = (site.windows || []).length > 0;
+  const rows = hasWindows ? windowsOnFace(site, faceKey) : [];
+  if (isShuttersNone(site, faceKey)) return { total: 0, missing: 0, rows: rows || [] };
+  // 窓も追加した雨戸もなければ、今までどおり（窓がなければ未算出・未入力には数えない）
+  if (!hasWindows && !extras.length) return { total: null, missing: 0, rows: [] };
   let total = 0; let missing = 0;
-  for (const w of rows) {
+  if (rows == null) total = null; // 窓の数の未入力は窓のほうで数える
+  for (const w of rows || []) {
     const c = getShutterCount(site, faceKey, w.id);
-    if (c == null) missing += 1; else total += c;
+    if (c == null) missing += 1; else if (total != null) total += c;
   }
-  return { total: missing ? null : total, missing, rows };
+  // 窓とは別に足した雨戸（2026-12-17）
+  for (const x of extras) {
+    if (x.count == null) missing += 1; else if (total != null) total += x.count;
+  }
+  return { total: missing || total == null ? null : total, missing, rows: rows || [] };
 }
 
 // ===== 雨樋 =====
@@ -608,9 +687,11 @@ export function wallMissingMessage(label, missing) {
 export function faceMissingCount(site, faceKey) {
   const wallMissing = wallFor(site, faceKey).missing.filter((m) => m !== '窓の数').length;
   return wallMissing + windowStatus(site, faceKey).missing
-    + shutterStatus(site, faceKey).missing + gutterStatus(site, faceKey).missing.length
-    + otherMissing(site, faceKey).length + sealingStatus(site, faceKey).missing.length
-    + waterproofMissing(site, faceKey).reduce((a, x) => a + x.missing.length, 0)
+    + shutterStatus(site, faceKey).missing + shutterBoxStatus(site, faceKey).missing + gutterStatus(site, faceKey).missing.length
+    + otherMissing(site, faceKey).length
+    // 施工「なし」のシーリング・防水は未入力に数えない（2026-12-17）
+    + (isNoWork(site, 'sealing') ? 0 : sealingStatus(site, faceKey).missing.length)
+    + (isNoWork(site, 'waterproof') ? 0 : waterproofMissing(site, faceKey).reduce((a, x) => a + x.missing.length, 0))
     + repairMissing(site, faceKey).length;
 }
 
@@ -666,7 +747,8 @@ export function sealingTotal(site) {
 
 /** 雨戸の合計（枚）。窓を登録していなければ未算出 */
 export function shutterTotal(site) {
-  if (!(site.windows || []).length) return { value: null, status: 'none' };
+  const any = (site.windows || []).length || faceList(site).some((f) => extrasOfKind(site, f.key, 'shutter').length || isShuttersNone(site, f.key));
+  if (!any) return { value: null, status: 'none' };
   return sumFaces(faceList(site).map((f) => shutterStatus(site, f.key).total));
 }
 

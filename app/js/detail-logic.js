@@ -1,6 +1,7 @@
 // 現場詳細の計算・表示用の文字（画面や保存に依存しない部分だけ）
-import { repairTotals, faceWaterproofRows, wallTotal, sealingTotal, shutterTotal, gutterDownTotal, gutterHorizontalTotal, otherTotals } from './faces.js';
+import { repairTotals, faceWaterproofRows, wallTotal, sealingTotal, shutterTotal, shutterBoxTotal, gutterDownTotal, gutterHorizontalTotal, otherTotals } from './faces.js';
 import { scaffoldTotal } from './scaffold.js';
+import { isNoWork } from './work.js';
 import { roofTotal, boltCapTotal, waterproofTotal } from './roofs.js';
 
 /** 元請けが「なし」の現場に入れる値（null は「未入力」） */
@@ -126,19 +127,25 @@ export function siteTotals(site) {
   const boltCap = boltCapTotal(site);
   // 防水（陸屋根があるときだけ。平場・立ち上がり・ドレン。2026-12-17 ユーザー承認）
   const waterproof = waterproofTotal(site, faceWaterproofRows(site));
+  // シャッターボックス（足した行があるときだけ。2026-12-17 ユーザー承認）
+  const shutterBox = shutterBoxTotal(site);
   // 補修（チェックを付けた種類だけ。2026-12-17 ユーザー承認）
   const repairs = repairTotals(site); // ベランダなどの防水も一緒に（2026-12-17）
   // 'na'：その項目がない（例：屋根面が陸屋根だけなら屋根の塗装面積はない）。未算出とは数えない
   const naKeys = TOTAL_ITEMS.filter((i) => parts[i.key].status === 'na').map((i) => i.key);
+  // 施工「なし」（足場・シーリング）：合計に「なし」と出し、未算出・暫定には数えない（2026-12-17）
+  const noWorkKeys = TOTAL_ITEMS.filter((i) => isNoWork(site, i.key)).map((i) => i.key);
+  const waterproofNone = isNoWork(site, 'waterproof');
   const statuses = [
-    ...TOTAL_ITEMS.filter((i) => !naKeys.includes(i.key)).map((i) => parts[i.key].status),
+    ...TOTAL_ITEMS.filter((i) => !naKeys.includes(i.key) && !noWorkKeys.includes(i.key)).map((i) => parts[i.key].status),
     ...others.map((o) => o.status),
     ...repairs.map((r) => r.status),
   ];
   if (boltCap) statuses.push(boltCap.status);
-  if (waterproof) statuses.push(waterproof.flat.status, waterproof.upstand.status, waterproof.drains.status);
+  if (shutterBox) statuses.push(shutterBox.status);
+  if (waterproof && !waterproofNone) statuses.push(waterproof.flat.status, waterproof.upstand.status, waterproof.drains.status);
   let status = 'partial';
   if (statuses.every((x) => x === 'none')) status = 'none';
   else if (statuses.every((x) => x === 'complete')) status = 'complete';
-  return { status, values, others, boltCap, waterproof, naKeys, sealingParts: parts.sealing.parts, repairs };
+  return { status, values, others, boltCap, waterproof: waterproofNone ? null : waterproof, waterproofNone, naKeys, noWorkKeys, shutterBox, sealingParts: noWorkKeys.includes('sealing') ? null : parts.sealing.parts, repairs };
 }

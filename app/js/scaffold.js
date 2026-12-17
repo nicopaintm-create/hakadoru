@@ -2,6 +2,7 @@
 // 足場の面積（架面積）＝（建物の周りの長さ ＋ 8m）×（高さ ＋ 1m）。ユーザー承認の「おすすめの出し方」。
 // 周りの長さは空なら全ての面の横幅の合計、高さは空ならいちばん高い外壁（高点・低点の面は高点）を使う。
 import { faceList, getWall } from './faces.js';
+import { WORK_KEYS, workMode, setWorkMode } from './work.js';
 
 function round2(n) { return Math.round(n * 100) / 100; }
 function f2(n) { return n.toFixed(2); }
@@ -60,12 +61,12 @@ export function scaffoldTotal(site) {
 }
 
 // ===== 外注（足場・防水・シーリング。現場全体で1つ） =====
-export const OUTSOURCE_KEYS = ['scaffold', 'waterproof', 'sealing'];
+export const OUTSOURCE_KEYS = WORK_KEYS;
 
 export function isOutsourced(site, key) {
-  return !!(site && site.outsource && site.outsource[key]);
+  return workMode(site, key) === 'out';
 }
 
 export function setOutsourced(site, key, on) {
-  return { ...site, outsource: { ...((site && site.outsource) || {}), [key]: !!on } };
+  return setWorkMode(site, key, on ? 'out' : 'self');
 }

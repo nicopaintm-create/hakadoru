@@ -2,7 +2,8 @@
 import { faceReview } from './review.js';
 import { getSite, putSite, putPhoto, getPhoto, deletePhotos, getSitePhotos, putSetting } from './db.js';
 import { createResumePosition } from './resume.js';
-import { scaffoldPerimeter, scaffoldHeight, scaffoldArea, setScaffold, isOutsourced, setOutsourced } from './scaffold.js';
+import { scaffoldPerimeter, scaffoldHeight, scaffoldArea, setScaffold } from './scaffold.js';
+import { WORK_MODES, workMode, setWorkMode } from './work.js';
 import { makeThumb } from './thumb.js';
 import {
   PHOTO_CATEGORIES, photoItems, destinationLabel, photoTitle, photosFor, moveDestination, photoTime,
@@ -23,7 +24,8 @@ import {
   faceMissingCount, circled, stepValue,
   WINDOW_PRESETS, DEFAULT_SIDES, createWindow, windowErrors, sashLength, sidesLabel, windowSizeLabel,
   getWindowCount, isWindowsNone, setFace, setWindowCount, stepCount, windowStatus,
-  shutterStatus, getShutterCount, isShuttersNone, setShutterCount, getGutter, setGutter, gutterStatus,
+  shutterStatus, getShutterCount, isShuttersNone, setShutterCount,
+  windowsOnFace, SHUTTER_EXTRA_KINDS, shutterExtraKind, shutterBoxStatus, shutterExtras, addShutterExtra, updateShutterExtra, removeShutterExtra, shutterExtraName, getGutter, setGutter, gutterStatus,
   OTHER_UNITS, otherSuggestions, otherItemList, isCustomOtherItem, otherItemError, addOtherItem, removeOtherItem,
   getOther, setOther, otherMissing,
   getSealing, setSealing, addSealingItem, updateSealingItem, removeSealingItem, jointLengthFor, sealingItemName, sealingStatus,
@@ -399,7 +401,7 @@ function windowRow(w) {
   }
   const size = document.createElement('span');
   size.className = 'window-size';
-  size.textContent = `${windowSizeLabel(w)}・${sidesLabel(w.sides)}`;
+  size.textContent = `${windowSizeLabel(w)}・シーリング ${sidesLabel(w.sides)}`;
   info.append(name, size);
   info.addEventListener('click', () => openWindowSheet(w));
 
@@ -595,6 +597,7 @@ function shutterRow(w) {
       for (const other of shutterStatus(site, faceKey).rows) {
         if (other.id !== w.id && getShutterCount(site, faceKey, other.id) == null) site = setShutterCount(site, faceKey, other.id, 0);
       }
+      for (const x of shutterExtras(site, faceKey)) if (x.count == null) site = updateShutterExtra(site, faceKey, x.id, { count: 0 });
     }
     renderResult();
     saveSoon();
@@ -612,29 +615,137 @@ function shutterRow(w) {
   return li;
 }
 
+/** 窓とは別に足した雨戸の行（名前・枚数・削除） */
+function shutterExtraRow(item) {
+  const li = document.createElement('li');
+  li.className = 'window-row shutter-extra';
+  li.dataset.shutterExtra = item.id;
+  const none = isShuttersNone(site, faceKey);
+  if (item.count == null && !none) li.classList.add('is-missing');
+  const head = document.createElement('div');
+  head.className = 'seal-item-head';
+  const name = document.createElement('input');
+  name.type = 'text';
+  name.className = 'seal-name';
+  name.placeholder = '勝手口　小窓';
+  name.setAttribute('aria-label', '雨戸の場所');
+  name.value = item.name || '';
+  name.addEventListener('input', () => {
+    site = updateShutterExtra(site, faceKey, item.id, { name: name.value });
+    saveSoon();
+  });
+  const del = document.createElement('button');
+  del.type = 'button';
+  del.className = 'mini-delete';
+  del.textContent = '削除';
+  del.setAttribute('aria-label', 'この雨戸を削除');
+  del.addEventListener('click', () => {
+    const cur = shutterExtras(site, faceKey).find((x) => x.id === item.id);
+    const filled = cur && ((cur.name || '').trim() || cur.count != null);
+    if (filled && !confirm(`「${shutterExtraName(site, faceKey, cur)}」を削除しますか？`)) return;
+    site = removeShutterExtra(site, faceKey, item.id);
+    renderResult(); saveNow();
+  });
+  head.append(name, del);
+  // 雨戸かシャッターボックスか（2026-12-17）
+  const kind = shutterExtraKind(item);
+  const seg = document.createElement('div');
+  seg.className = 'seg shutter-kind';
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-label', '雨戸かシャッターボックスか');
+  for (const k of SHUTTER_EXTRA_KINDS) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'seg-button';
+    b.textContent = k.label;
+    b.setAttribute('aria-pressed', k.key === kind ? 'true' : 'false');
+    b.addEventListener('click', () => {
+      site = updateShutterExtra(site, faceKey, item.id, { kind: k.key });
+      renderResult(); saveSoon();
+    });
+    seg.append(b);
+  }
+  const stepper = document.createElement('div');
+  stepper.className = 'stepper';
+  const minus = document.createElement('button');
+  const unitText = kind === 'box' ? '個' : '枚';
+  minus.type = 'button'; minus.textContent = '−'; minus.setAttribute('aria-label', kind === 'box' ? 'シャッターボックスを1個減らす' : '雨戸を1枚減らす');
+  const value = document.createElement('span');
+  value.className = 'count';
+  value.textContent = none ? '0' : (item.count == null ? '—' : String(item.count));
+  const unit = document.createElement('span');
+  unit.className = 'count-unit';
+  unit.textContent = unitText;
+  const plus = document.createElement('button');
+  plus.type = 'button'; plus.textContent = '＋'; plus.setAttribute('aria-label', kind === 'box' ? 'シャッターボックスを1個増やす' : '雨戸を1枚増やす');
+  const step = (dir) => {
+    const wasNone = isShuttersNone(site, faceKey);
+    const cur = shutterExtras(site, faceKey).find((x) => x.id === item.id);
+    const current = wasNone ? 0 : (cur ? cur.count : null);
+    if (wasNone) {
+      const counts = {};
+      for (const w of shutterStatus(site, faceKey).rows) counts[w.id] = 0;
+      site = setFace(site, faceKey, { shuttersNone: false, shutterCounts: counts });
+      for (const x of shutterExtras(site, faceKey)) site = updateShutterExtra(site, faceKey, x.id, { count: 0 });
+    }
+    site = updateShutterExtra(site, faceKey, item.id, { count: stepCount(current, dir) });
+    renderResult(); saveSoon();
+  };
+  minus.addEventListener('click', () => step(-1));
+  plus.addEventListener('click', () => step(1));
+  stepper.append(minus, value, unit, plus);
+  li.append(head, seg, stepper);
+  if (item.count == null && !none) {
+    const warn = document.createElement('p');
+    warn.className = 'field-warning';
+    warn.textContent = kind === 'box' ? '⚠ 数が未入力（ない場合は「−」で 0）' : '⚠ 枚数が未入力（ない場合は「−」で 0）';
+    li.append(warn);
+  }
+  return li;
+}
+
+document.getElementById('shutter-add').addEventListener('click', () => {
+  const id = `sh-${crypto.randomUUID ? crypto.randomUUID() : Date.now().toString(36)}`;
+  site = addShutterExtra(site, faceKey, id);
+  renderResult(); saveNow();
+  const input = document.querySelector(`[data-shutter-extra="${id}"] .seal-name`);
+  if (input) input.focus();
+});
+
 function renderShutters() {
   const label = faceLabel(faceKey, site);
   const st = shutterStatus(site, faceKey);
   const hasWindows = (site.windows || []).length > 0;
   let note = '';
-  if (!hasWindows) note = '窓を登録すると、窓ごとに雨戸の枚数を入れられます。';
-  else if (st.rows.length === 0 && st.total == null) note = '先に、上の「窓・サッシ」でこの面の窓の数を入れてください。';
-  else if (st.rows.length === 0) note = `${label}には窓がないため、雨戸はありません。`;
+  const extras = shutterExtras(site, faceKey);
+  const winCountsMissing = hasWindows && windowsOnFace(site, faceKey) == null;
+  if (!hasWindows) note = extras.length ? '' : '窓を登録すると窓ごとに雨戸の枚数を入れられます。窓がなくても「＋ 雨戸・シャッターボックスを追加」で足せます。';
+  else if (winCountsMissing) note = '窓ごとの雨戸は、上の「窓・サッシ」でこの面の窓の数を入れると出ます。';
+  else if (st.rows.length === 0 && !extras.length) note = `${label}には窓がありません。雨戸があれば「＋ 雨戸・シャッターボックスを追加」で足せます。`;
   shutterNote.textContent = note;
   shutterNote.hidden = !note;
-  shutterListEl.replaceChildren(...st.rows.map(shutterRow));
-  shuttersNoneButton.hidden = st.rows.length === 0;
+  shutterListEl.replaceChildren(...st.rows.map(shutterRow), ...extras.map(shutterExtraRow));
+  shuttersNoneButton.hidden = false;
   shuttersNoneButton.setAttribute('aria-pressed', isShuttersNone(site, faceKey) ? 'true' : 'false');
-  shutterBox.hidden = !hasWindows;
+  shutterBox.hidden = !hasWindows && !extras.length && !isShuttersNone(site, faceKey);
   document.getElementById('shutter-label').textContent = `雨戸（${label}）`;
   const v = document.getElementById('shutter-value');
   v.textContent = st.total == null ? '未算出' : `${st.total} 枚`;
   v.classList.toggle('not-calculated', st.total == null);
+  // シャッターボックス（足した行があるときだけ）
+  const bx = shutterBoxStatus(site, faceKey);
+  const boxEl = document.getElementById('shutterbox-box');
+  boxEl.hidden = !bx.count;
+  document.getElementById('shutterbox-label').textContent = `シャッターボックス（${label}）`;
+  const bv = document.getElementById('shutterbox-value');
+  bv.textContent = bx.total == null ? '未算出' : `${bx.total} 個`;
+  bv.classList.toggle('not-calculated', bx.total == null);
 }
 
 shuttersNoneButton.addEventListener('click', () => {
   const none = !isShuttersNone(site, faceKey);
   site = setFace(site, faceKey, { shuttersNone: none, shutterCounts: none ? {} : (site.faces?.[faceKey]?.shutterCounts || {}) });
+  if (none) for (const x of shutterExtras(site, faceKey)) site = updateShutterExtra(site, faceKey, x.id, { count: null });
   renderResult();
   saveSoon();
 });
@@ -955,30 +1066,36 @@ function outsourceRow(key) {
   const seg = document.createElement('div');
   seg.className = 'seg';
   seg.setAttribute('role', 'group');
-  seg.setAttribute('aria-label', '自社か外注か');
-  for (const [on, text] of [[false, '自社'], [true, '外注']]) {
+  seg.setAttribute('aria-label', '自社・外注・なし');
+  for (const m of WORK_MODES) {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'seg-button';
-    b.dataset.on = on ? '1' : '0';
-    b.textContent = text;
+    b.dataset.mode = m.key;
+    b.textContent = m.label;
     b.addEventListener('click', () => {
-      site = setOutsourced(site, key, on);
+      site = setWorkMode(site, key, m.key);
       renderOutsource(); saveSoon();
+      if (typeof renderResult === 'function') renderResult();
     });
     seg.append(b);
   }
   const hint = document.createElement('p');
   hint.className = 'field-hint';
   hint.textContent = '現場全体で共通です（どの面から切り替えても同じ）。';
-  wrap.append(label, seg, hint);
+  const note = document.createElement('p');
+  note.className = 'work-none-note';
+  note.textContent = 'この現場では施工しません。入れた数字は残っていて、自社か外注に戻すと出てきます。';
+  wrap.append(label, seg, hint, note);
   return wrap;
 }
 
 function renderOutsource() {
   document.querySelectorAll('[data-outsource]').forEach((el) => {
-    const on = isOutsourced(site, el.dataset.outsource);
-    el.querySelectorAll('.seg-button').forEach((b) => b.setAttribute('aria-pressed', (b.dataset.on === '1') === on ? 'true' : 'false'));
+    const mode = workMode(site, el.dataset.outsource);
+    el.querySelectorAll('.seg-button').forEach((b) => b.setAttribute('aria-pressed', b.dataset.mode === mode ? 'true' : 'false'));
+    // 「なし」のときは、その欄の入力をたたむ（数字は消さない）
+    if (el.parentElement) el.parentElement.classList.toggle('work-none', mode === 'none');
   });
 }
 

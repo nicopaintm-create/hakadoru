@@ -2,11 +2,12 @@
 // 仕様書：必要な寸法・数量が空欄なら写真の有無にかかわらず注意を表示。
 //         撮り忘れ防止として、数量があり写真がない項目に「未撮影」と表示（撮影は必須にしない）。
 import {
-  faceLabel, wallFor, wallMissingMessage, windowStatus, shutterStatus, gutterStatus, getGutter,
+  faceLabel, wallFor, wallMissingMessage, windowStatus, shutterStatus, shutterBoxStatus, gutterStatus, getGutter,
   otherItemList, otherMissing, otherValue, getWindowCount, faceList, sealingStatus, waterproofMissing, repairMissing,
 } from './faces.js';
 import { roofList, roofArea, boltCaps, flatRoofParts } from './roofs.js';
 import { photosFor } from './photos.js';
+import { isNoWork } from './work.js';
 
 /**
  * その面の未入力（どの欄に戻るか付き）
@@ -31,11 +32,15 @@ export function faceMissingList(site, faceKey) {
   if (sh.missing) {
     add('accessory', 'shutters', '雨戸', `雨戸の枚数が${sh.missing}か所未入力`, `${label}の雨戸は合計に含まれていません`);
   }
+  const box = shutterBoxStatus(site, faceKey);
+  if (box.missing) {
+    add('accessory', 'shutters', 'シャッターボックス', `シャッターボックスの数が${box.missing}か所未入力`, `${label}のシャッターボックスは合計に含まれていません`);
+  }
   const g = gutterStatus(site, faceKey);
   if (g.missing.length) {
     add('accessory', 'gutter', '雨樋', `${g.missing.join('・')}が未入力`, `${label}の${g.missing.join('・')}は合計に含まれていません`);
   }
-  const seal = sealingStatus(site, faceKey).missing;
+  const seal = isNoWork(site, 'sealing') ? [] : sealingStatus(site, faceKey).missing;
   if (seal.length) {
     add('wall', 'sealing', 'シーリング', `${seal.join('・')}が未入力`, `${label}のその分のシーリングは合計に含まれていません`);
   }
@@ -44,7 +49,7 @@ export function faceMissingList(site, faceKey) {
     const names = rep.map((x) => x.name).join('・');
     add('wall', 'repair', '補修', `${names}の数量が未入力`, `${label}の${names}は合計に含まれていません`);
   }
-  for (const w of waterproofMissing(site, faceKey)) {
+  for (const w of (isNoWork(site, 'waterproof') ? [] : waterproofMissing(site, faceKey))) {
     add('accessory', 'waterproof', `防水（${w.name}）`, `${w.missing.join('・')}が未入力`, `${label}の${w.name}の防水はその分が合計に含まれていません`);
   }
   const others = otherMissing(site, faceKey);

@@ -105,7 +105,9 @@ function renderTotals() {
     dt.textContent = item.label + (isOutsourced(site, item.key) ? '（外注）' : '');
     const dd = document.createElement('dd');
     const value = totals.values[item.key];
-    if (totals.naKeys && totals.naKeys.includes(item.key)) {
+    if (totals.noWorkKeys && totals.noWorkKeys.includes(item.key)) {
+      dd.textContent = 'なし';
+    } else if (totals.naKeys && totals.naKeys.includes(item.key)) {
       dd.textContent = 'なし（陸屋根のみ）';
     } else {
       dd.textContent = formatTotal(value, item.unit);
@@ -128,6 +130,18 @@ function renderTotals() {
         r.append(t, v);
         nodes.push(r);
       }
+    }
+    // シャッターボックス（足した行があるときだけ、雨戸のすぐ下）
+    if (item.key === 'shutter' && totals.shutterBox) {
+      const r = document.createElement('div');
+      r.className = 'totals-row';
+      const t = document.createElement('dt');
+      t.textContent = 'シャッターボックス';
+      const v = document.createElement('dd');
+      v.textContent = totals.shutterBox.value == null ? '未算出' : `${totals.shutterBox.value} 個`;
+      if (totals.shutterBox.value == null) v.classList.add('not-calculated');
+      r.append(t, v);
+      nodes.push(r);
     }
     // ボルトキャップ（折板屋根があるときだけ、屋根のすぐ下）
     if (item.key === 'roof' && totals.boltCap) {
@@ -160,6 +174,17 @@ function renderTotals() {
       r.append(t, v);
       nodes.push(r);
     }
+  }
+  // 防水の施工「なし」（2026-12-17）
+  if (totals.waterproofNone) {
+    const row = document.createElement('div');
+    row.className = 'totals-row';
+    const dt = document.createElement('dt');
+    dt.textContent = '防水';
+    const dd = document.createElement('dd');
+    dd.textContent = 'なし';
+    row.append(dt, dd);
+    nodes.push(row);
   }
   // その他の付帯部（ユーザー承認により合計に追加）
   if (totals.others && totals.others.length) {

@@ -988,3 +988,15 @@ body.no-scroll { overflow: hidden; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 999px; overflow: hidden; background: #fff; }
 .seg-button { min-height: 40px; min-width: 72px; padding: 0 14px; border: 0; background: transparent; font: inherit; font-size: 15px; font-weight: 700; color: var(--text-muted); cursor: pointer; }
 .seg-button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+/* 施工「なし」：その欄の入力をたたむ（2026-12-17） */
+.work-none-note { display: none; flex-basis: 100%; margin: 4px 0 0; padding: 10px 12px; border-radius: 10px; background: #f1f4f9; color: var(--text-sub); font-size: 14px; font-weight: 700; }
+.work-none > :not(.outsource-row) { display: none !important; }
+.work-none .work-none-note { display: block; }
+.work-none .outsource-row .field-hint { display: none; }
+/* 窓とは別に足した雨戸の行：名前と削除の下に枚数（2026-12-17） */
+.shutter-extra { row-gap: 8px; }
+.shutter-extra .seal-item-head { grid-column: 1 / -1; }
+.shutter-extra .stepper { grid-column: 2; justify-self: end; }
+.shutter-extra .shutter-kind { grid-column: 1; justify-self: start; }
+.shutter-kind .seg-button { min-width: 0; min-height: 36px; font-size: 14px; }
+#shutterbox-box { margin-top: 8px; }
