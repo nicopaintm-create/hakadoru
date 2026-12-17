@@ -50,6 +50,25 @@ export function markContractorDeleted(contractor, now) {
   return { ...contractor, deleted: true, deletedAt: now.getTime() };
 }
 
+/**
+ * 名前の変更ができるか。できるなら null、できないなら理由の文。
+ * 同じ名前（全角半角・空白の違いは無視）がほかの元請けにあれば止める（削除したものも含む）
+ */
+export function renameContractorError(contractors, id, name) {
+  if (!normalize(name)) return '名前を入れてください';
+  const n = normalize(name);
+  const other = contractors.find((c) => c.id !== id && normalize(c.name) === n);
+  if (!other) return null;
+  return other.deleted
+    ? `削除した元請けに「${other.name}」があります。下の登録欄から入れると候補に戻ります`
+    : `「${other.name}」はもう登録されています`;
+}
+
+/** 名前の変更：その元請けを選んでいる現場は、すべて新しい名前で表示される */
+export function renameContractor(contractor, name, now) {
+  return { ...contractor, name: (name || '').trim(), updatedAt: now.getTime() };
+}
+
 /** その元請けを使っている現場の数 */
 export function contractorUseCount(sites, contractorId) {
   return sites.filter((s) => !s.deleted && s.contractorId === contractorId).length;

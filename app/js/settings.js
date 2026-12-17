@@ -2,6 +2,7 @@
 import { getAllData, importData, getSetting, putSetting, getAllContractors, putContractor, getAllSites } from './db.js';
 import {
   registerContractor, activeContractors, markContractorDeleted, contractorUseCount,
+  renameContractorError, renameContractor,
 } from './detail-logic.js';
 import { buildBackup, parseBackup, backupFileName } from './backup.js';
 
@@ -126,7 +127,7 @@ async function saveCompany() {
 }
 getSetting('companyName', '').then((v) => { companyInput.value = v || ''; }).catch((err) => console.error(err));
 
-// ===== 元請け：登録・削除 =====
+// ===== 元請け：登録・編集・削除 =====
 const contractorListEl = document.getElementById('contractor-list');
 const contractorForm = document.getElementById('contractor-form');
 const contractorInput = document.getElementById('contractor-input');
@@ -135,6 +136,58 @@ let contractors = [];
 function newId() {
   if (crypto.randomUUID) return crypto.randomUUID();
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+}
+
+// 名前の編集：入力のたびに自動保存。完了で一覧に戻る
+let editingId = null;
+function editRow(c) {
+  const li = document.createElement('li');
+  li.className = 'contractor-item contractor-editing';
+  const box = document.createElement('div');
+  box.className = 'contractor-edit-box';
+  const input = document.createElement('input');
+  input.className = 'settings-input';
+  input.type = 'text';
+  input.value = c.name;
+  input.autocomplete = 'off';
+  input.setAttribute('aria-label', '元請けの名前');
+  const msg = document.createElement('p');
+  msg.className = 'contractor-edit-error';
+  msg.hidden = true;
+  box.append(input, msg);
+  const done = document.createElement('button');
+  done.type = 'button';
+  done.className = 'contractor-edit';
+  done.textContent = '完了';
+  let timer = null;
+  const save = async () => {
+    clearTimeout(timer);
+    const cur = contractors.find((x) => x.id === c.id);
+    const name = input.value.trim();
+    const error = renameContractorError(contractors, c.id, name);
+    msg.textContent = error || '';
+    msg.hidden = !error;
+    if (error || !cur || name === cur.name) return;
+    try {
+      const updated = renameContractor(cur, name, new Date());
+      await putContractor(updated);
+      contractors = contractors.map((x) => (x.id === c.id ? updated : x));
+    } catch (err) {
+      console.error(err);
+      showToast('名前を保存できませんでした');
+    }
+  };
+  input.addEventListener('input', () => { clearTimeout(timer); timer = setTimeout(save, 400); });
+  input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); done.click(); } });
+  done.addEventListener('click', async () => {
+    await save();
+    editingId = null;
+    renderContractors();
+  });
+  window.addEventListener('pagehide', save, { once: true });
+  li.append(box, done);
+  requestAnimationFrame(() => input.focus());
+  return li;
 }
 
 function renderContractors() {
@@ -147,6 +200,7 @@ function renderContractors() {
     return;
   }
   contractorListEl.replaceChildren(...active.map((c) => {
+    if (c.id === editingId) return editRow(c);
     const li = document.createElement('li');
     li.className = 'contractor-item';
     const name = document.createElement('span');
@@ -158,7 +212,16 @@ function renderContractors() {
     del.textContent = '削除';
     del.setAttribute('aria-label', `${c.name}を削除`);
     del.addEventListener('click', () => deleteContractor(c));
-    li.append(name, del);
+    const edit = document.createElement('button');
+    edit.type = 'button';
+    edit.className = 'contractor-edit';
+    edit.textContent = '編集';
+    edit.setAttribute('aria-label', `${c.name}の名前を直す`);
+    edit.addEventListener('click', () => { editingId = c.id; renderContractors(); });
+    const buttons = document.createElement('div');
+    buttons.className = 'contractor-buttons';
+    buttons.append(edit, del);
+    li.append(name, buttons);
     return li;
   }));
 }

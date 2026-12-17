@@ -901,6 +901,17 @@ body.no-scroll { overflow: hidden; }
   border: 1px solid #e3b4ad; background: #fff; color: #c0392b;
   font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
 }
+.contractor-buttons { flex: none; display: flex; gap: 8px; }
+.contractor-edit {
+  flex: none; min-width: 64px; height: 44px; padding: 0 14px; border-radius: 999px;
+  border: 1px solid var(--line); background: #fff; color: var(--navy);
+  font: inherit; font-size: 15px; font-weight: 800; cursor: pointer;
+}
+.contractor-editing { padding: 8px 0; align-items: flex-start; }
+.contractor-edit-box { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.contractor-edit-box .settings-input { width: 100%; box-sizing: border-box; }
+.contractor-editing .contractor-edit { margin-top: 3px; }
+.contractor-edit-error { margin: 0; font-size: 14px; font-weight: 700; color: #c0392b; }
 .contractor-empty { padding: 8px 0; font-size: 15px; color: var(--text-sub); }
 .contractor-add { display: flex; gap: 8px; }
 .contractor-add .settings-input { flex: 1; min-width: 0; }
